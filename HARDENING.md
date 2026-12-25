@@ -7,7 +7,7 @@ This note records read-only checks run on the Debian bookworm host on 2026-12-25
 | Control | Status | Finding |
 | --- | --- | --- |
 | SSH hardening | Verified by owner | On 2026-12-25, the owner checked `sshd -T`: `permitrootlogin`, `passwordauthentication`, and `kbdinteractiveauthentication` were all `no`. |
-| UFW | Partially verified | UFW is active and its default incoming policy is `deny`. The observed allow rules had source restrictions and none were `Anywhere`, but two source entries could not be classified as trusted/private without disclosing their values. Trusted-network intent is unverified. |
+| UFW | Verified by owner | On 2026-12-25, the owner reviewed all rules. Incoming default is `deny`; allow sources are the home LAN, a private Docker range, and the owner’s Tailscale devices. The exception is Jellyfin `8096/tcp`, allowed from `Anywhere` over IPv4 and IPv6 on `tailscale0` only. |
 | Tailscale ACL | Verified by owner | On 2026-12-25, the owner confirmed shared users can reach only `tcp:8096` on the server. No policy file or identities are included here. |
 | FlareSolverr | Verified at Docker binding level | The running FlareSolverr container has no host-published port. This does not prove anything about external routing through a proxy. |
 | Admin interfaces | Partially verified | Direct Docker bindings observed for web interfaces were on loopback or the Tailscale address range. qBittorrent's peer/torrent port is published on all interfaces for both TCP and UDP (host port 6881 to container port 6881). Its web interface is bound to the Tailscale address range. Jellyfin has no Docker port mapping listed, and Caddy routes and external routing were not inspected. Public reachability of admin interfaces is therefore unverified. No network scan was run. |
@@ -44,7 +44,7 @@ sudo ufw status verbose
 sudo ufw status numbered
 ```
 
-The host check confirmed UFW active and default incoming deny. It also found no unrestricted `Anywhere` allow rule. The source ranges behind two rules were not disclosed or compared to a trusted-network inventory, so the intended allowlist still needs an operator check.
+The owner reviewed all UFW rules on 2026-12-25. UFW is active with default incoming deny. Allow sources are the home LAN, a private range used by Docker, and the owner’s Tailscale devices. The exception is Jellyfin `8096/tcp`, which allows `Anywhere` over IPv4 and IPv6 on the `tailscale0` interface only. No IP addresses are included here.
 
 Generic examples, with placeholders to replace before running:
 
