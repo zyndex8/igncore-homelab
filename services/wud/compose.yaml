@@ -1,0 +1,21 @@
+services:
+  wud:
+    image: ghcr.io/getwud/wud:9.5.0
+    container_name: wud
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      WUD_AUTH_ADMIN_USER: ${WUD_AUTH_ADMIN_USER:?Set WUD_AUTH_ADMIN_USER in .env}
+      WUD_AUTH_ADMIN_PASSWORD: ${WUD_AUTH_ADMIN_PASSWORD:?Set WUD_AUTH_ADMIN_PASSWORD in .env}
+      WUD_WATCHER_DOCKER_LOCAL_HOST: socket-proxy
+      WUD_WATCHER_DOCKER_LOCAL_PORT: "2375"
+    volumes:
+      - ./data:/store
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks:
+      - monitoring
+networks:
+  monitoring:
+    name: ${HOMELAB_MONITORING_NETWORK:-homelab-monitoring}
+    external: true

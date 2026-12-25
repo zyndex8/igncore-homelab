@@ -1,0 +1,17 @@
+services:
+  seerr:
+    image: seerr/seerr:latest
+    container_name: seerr
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ./config:/app/config
+    ports:
+      - "127.0.0.1:5055:5055"
+    networks:
+      - homelab
+networks:
+  homelab:
+    name: homelab
+    external: true

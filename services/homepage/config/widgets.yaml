@@ -1,0 +1,5 @@
+# Clean template with generic widgets only.
+- resources:
+    cpu: true
+    memory: true
+    disk: /

@@ -1,0 +1,14 @@
+services:
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      DOMAIN: ${VAULTWARDEN_DOMAIN:-https://vaultwarden.example.invalid}
+      SIGNUPS_ALLOWED: "false"
+      ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN:?Set VAULTWARDEN_ADMIN_TOKEN in .env}
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8222:80"

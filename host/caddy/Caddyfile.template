@@ -1,0 +1,6 @@
+# CLEAN TEMPLATE. No live hostnames, routes, or credentials were copied.
+# Replace example.invalid and adjust upstreams for your deployment.
+example.invalid {
+    encode zstd gzip
+    reverse_proxy localhost:3000
+}

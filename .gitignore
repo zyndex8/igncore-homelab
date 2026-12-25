@@ -1,0 +1,27 @@
+# Secrets and local deployment state
+.env
+.env.*
+!.env.example
+*.secret
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.db
+*.sqlite*
+*.log
+*.bak
+*.backup
+*.dump
+*.tar
+*.tar.gz
+*.zip
+**/data/**
+**/config/**
+!services/homepage/config/
+!services/homepage/config/**
+!services/homepage/config/*.yaml
+!services/homepage/config/*.yml
+!host/caddy/Caddyfile.template
+.DS_Store

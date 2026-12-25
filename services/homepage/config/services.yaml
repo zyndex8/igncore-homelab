@@ -1,0 +1,5 @@
+# Clean template. No live links, names, addresses, or API keys were copied.
+- Homelab:
+    - Example service:
+        href: http://localhost:3000
+        description: Replace with your own service and URL

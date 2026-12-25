@@ -1,0 +1,24 @@
+services:
+  homepage:
+    image: ghcr.io/gethomepage/homepage:v2.9.1
+    container_name: homepage
+    restart: unless-stopped
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: ${HOMEPAGE_ALLOWED_HOSTS:-localhost:3000}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ./config:/app/config
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - homelab
+      - monitoring
+networks:
+  homelab:
+    name: homelab
+    external: true
+  monitoring:
+    name: ${HOMELAB_MONITORING_NETWORK:-homelab-monitoring}
+    external: true
