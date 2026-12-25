@@ -20,7 +20,6 @@
 **/data/**
 **/config/**
 !services/homepage/config/
-!services/homepage/config/**
 !services/homepage/config/*.yaml
 !services/homepage/config/*.yml
 !host/caddy/Caddyfile.template

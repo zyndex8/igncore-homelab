@@ -3,6 +3,7 @@ services:
     image: seerr/seerr:latest
     container_name: seerr
     restart: unless-stopped
+    init: true
     environment:
       TZ: ${TZ:-Etc/UTC}
     volumes:

@@ -1,3 +1,4 @@
-# Clean template: Homepage connects to the restricted socket-proxy, never docker.sock directly.
-homelab: 
-  socket: tcp://socket-proxy:2375
+# Clean template: use the restricted socket-proxy, never mount docker.sock directly.
+homelab:
+  host: socket-proxy
+  port: 2375
