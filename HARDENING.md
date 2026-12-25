@@ -4,20 +4,20 @@ This note records read-only checks run on the Debian bookworm host on 2026-12-25
 
 ## Findings
 
-| Control | Status | Read-only finding |
+| Control | Status | Finding |
 | --- | --- | --- |
-| SSH hardening | Partially verified | `/etc/ssh/sshd_config.d/00-hardening.conf` exists and explicitly sets root login, password authentication, and keyboard-interactive authentication to `no`. Effective settings were not verified because privileged `sshd -T` was unavailable in the read-only session. |
+| SSH hardening | Verified by owner | On 2026-12-25, the owner checked `sshd -T`: `permitrootlogin`, `passwordauthentication`, and `kbdinteractiveauthentication` were all `no`. |
 | UFW | Partially verified | UFW is active and its default incoming policy is `deny`. The observed allow rules had source restrictions and none were `Anywhere`, but two source entries could not be classified as trusted/private without disclosing their values. Trusted-network intent is unverified. |
-| Tailscale ACL | Unverified | `tailscaled` is active. The tailnet policy is held in the Tailscale control plane and was not accessed, so device-by-device least access and the shared-user Jellyfin-only rule could not be confirmed. |
+| Tailscale ACL | Verified by owner | On 2026-12-25, the owner confirmed shared users can reach only `tcp:8096` on the server. No policy file or identities are included here. |
 | FlareSolverr | Verified at Docker binding level | The running FlareSolverr container has no host-published port. This does not prove anything about external routing through a proxy. |
 | Admin interfaces | Partially verified | Direct Docker bindings observed for web interfaces were on loopback or the Tailscale address range. qBittorrent's peer/torrent port is published on all interfaces for both TCP and UDP (host port 6881 to container port 6881). Its web interface is bound to the Tailscale address range. Jellyfin has no Docker port mapping listed, and Caddy routes and external routing were not inspected. Public reachability of admin interfaces is therefore unverified. No network scan was run. |
 | Samba and Netdata | Verified | Samba-related packages and Netdata were reported not installed; their services were inactive. |
 | Unattended upgrades and Lynis | Verified | `unattended-upgrades.service` and `lynis.timer` were active. No logs or audit reports were opened. |
-| Jellyfin shared account | Unverified | The account database was not opened. Whether the shared account lacks admin rights and has video transcoding disabled could not be confirmed. |
+| Jellyfin friend accounts | Verified by owner | On 2026-12-25, the owner confirmed both friend accounts have no admin rights and video transcoding is disabled for both. |
 
 ## SSH
 
-The drop-in is present and a server-side filter confirmed that it explicitly sets `PermitRootLogin no`, `PasswordAuthentication no`, and `KbdInteractiveAuthentication no`. Effective `sshd -T` output still could not be obtained without sudo. To verify the full effective configuration locally:
+The owner verified on 2026-12-25 that effective `sshd -T` output showed `permitrootlogin no`, `passwordauthentication no`, and `kbdinteractiveauthentication no`. The drop-in path also exists. To verify the effective configuration locally:
 
 ```sh
 sudo /usr/sbin/sshd -t
@@ -59,7 +59,7 @@ Do not apply a firewall change over your only SSH session. Keep a session open a
 
 ## Tailscale least access
 
-`tailscaled` is active, but this host cannot establish which users or devices the control-plane policy allows. Check the policy in the Tailscale admin console under **Access controls** and verify the applied policy against your intended source devices and destination ports. Do not export or paste the live policy here.
+The owner verified on 2026-12-25 that shared users can reach only `tcp:8096` on this server. No policy file, user identities, or device names are reproduced here. Review the policy privately in the Tailscale admin console under **Access controls** if you need to change it.
 
 Generic grant fragment for a policy you maintain privately:
 
@@ -121,4 +121,4 @@ Both the unattended-upgrades service and Lynis timer were active during inventor
 
 ## Jellyfin shared account
 
-The account database was not read. Verify this in Jellyfin's administrator interface by checking the shared user's policy: the user must not have administrator permissions and video transcoding must be disabled for that user. Do not share the user database, logs, or an unredacted account export.
+The owner verified on 2026-12-25 that both friend accounts have no admin rights and have video transcoding disabled. The account database remains outside this repository; do not share the database, logs, or an unredacted account export.

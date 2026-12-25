@@ -2,4 +2,8 @@
 
 Observed running on the server. This is a clean template, not the live compose/config. Image reference observed: `ghcr.io/suwayomi/tachidesk:stable`.
 
-Review the image documentation, storage paths, permissions, and authentication before deployment. Persistent app state is under this service folder's `config/` (or `data/` for Vaultwarden); create and protect it locally. Web UI ports bind to loopback where a web port is defined. Configure reverse proxy access separately. The compose file contains no production credentials.
+- Persistent app data: `./data` mounted at `/home/suwayomi/.local/share/Tachidesk`.
+- Web UI: host loopback port 4567 to container port 4567.
+- Uses its Compose project network; it does not join external `homelab`.
+
+Review the image documentation, permissions, and authentication before deployment. The compose template contains no production credentials.

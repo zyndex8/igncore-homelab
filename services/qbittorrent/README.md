@@ -2,6 +2,8 @@
 
 Observed running on the server. This is a clean template, not the live compose/config. Image reference observed: `lscr.io/linuxserver/qbittorrent:latest`.
 
-Review the image documentation, storage paths, permissions, and authentication before deployment. Persistent app state is under this service folder's `config/` (or `data/` for Vaultwarden); create and protect it locally. Web UI ports bind to loopback where a web port is defined. Configure reverse proxy access separately. The compose file contains no production credentials.
+- Persistent app config: `./config` mounted at `/config`. Download data: `${MEDIA_ROOT:-/srv/media}` mounted at `/data`.
+- Web UI: host loopback port 8080 to container port 8080. Peer traffic: host port 6881 to container port 6881 over TCP and UDP, published on all interfaces.
+- Joins external `homelab` network.
 
-This compose project joins the external `homelab` Docker network for service-to-service communication. Create that network once before deployment.
+Review the image documentation, permissions, and authentication before deployment. The compose template contains no production credentials.
