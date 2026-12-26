@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -uo pipefail
+DEST="$HOME/Backups/igncore"
+
+rsync -rt --delete-after --delay-updates --exclude='/locks/' --timeout=60 \
+  -e "ssh -i $HOME/.ssh/igncore_pull -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10" \
+  backuppull@YOUR_SERVER_TAILSCALE_IP:/ "$DEST/"
+rc=$?
+mkdir -p "$DEST/locks"
+
+size=$(du -sm "$DEST" | cut -f1)
+(( size < 4096 )) || notify-send "igncore backup" "Repository is ${size} MB, close to your 5 GB limit"
+
+if [[ -d $DEST/snapshots && -z $(find "$DEST/snapshots" -type f -mtime -7) ]]; then
+  notify-send "igncore backup" "No new backup copied in over 7 days"
+fi
+exit $rc

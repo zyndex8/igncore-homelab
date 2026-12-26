@@ -1,0 +1,6 @@
+[Unit]
+Description=Copy igncore backups to this laptop
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/igncore-pull
