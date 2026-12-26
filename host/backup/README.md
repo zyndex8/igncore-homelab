@@ -115,5 +115,101 @@ can contain secrets.
 The `igncore-backup restore` script subcommand only starts services left
 stopped by an interrupted backup; it does not restore repository files.
 
-These files do not copy backups off the server. Arrange off-server copies
-separately.
+## Pull a copy to a laptop
+
+The laptop pull job copies the restic repository to `~/Backups/igncore` every
+15 minutes while the laptop user's systemd services are running and the pull
+timer is enabled. This gives the laptop a separate copy, but `rsync
+--delete-after` mirrors deletions: if the server repository is wiped, the next
+successful pull can wipe the laptop copy too. This is not protection against
+the server repository being wiped.
+
+### Server setup
+
+The `backuppull` group is created during the backup system setup above. Create
+a system user in that existing group, with the specified home and shell:
+
+```sh
+sudo apt install rsync openssh-server
+sudo useradd --system --create-home --home-dir /home/backuppull \
+  --shell /bin/sh --gid backuppull backuppull
+sudo install -d -o backuppull -g backuppull -m 0700 /home/backuppull/.ssh
+sudo install -o backuppull -g backuppull -m 0600 /dev/null \
+  /home/backuppull/.ssh/authorized_keys
+```
+
+Add the laptop's public key as one line in
+`/home/backuppull/.ssh/authorized_keys`, using this forced read-only command
+and replacing the placeholder with the complete public key:
+
+```text
+command="/usr/bin/rrsync -ro /var/backups/igncore-restic",restrict <laptop public key>
+```
+
+Allow SSH connections from the laptop in the server firewall and Tailscale
+rules.
+
+The backup does not include `/home/backuppull`, so recreate this account,
+`.ssh` directory, and `authorized_keys` by hand after a server reinstall.
+
+### Laptop setup
+
+Install `rsync`, `openssh`, `libnotify`, and `restic`. Create an SSH key with
+no passphrase so the scheduled pull can use it without an interactive prompt:
+
+```sh
+ssh-keygen -t ed25519 -N '' -f "$HOME/.ssh/igncore_pull"
+chmod 0600 "$HOME/.ssh/igncore_pull"
+```
+
+Put the corresponding `.pub` key in the server account's `authorized_keys` as
+described above.
+
+From inside `host/backup/`, install the script and user units, and create the
+local repository directory:
+
+```sh
+mkdir -p "$HOME/Backups/igncore" "$HOME/.local/bin" \
+  "$HOME/.config/systemd/user"
+install -m 0755 igncore-pull "$HOME/.local/bin/igncore-pull"
+install -m 0644 igncore-pull.service igncore-pull.timer \
+  "$HOME/.config/systemd/user/"
+```
+
+Replace `YOUR_SERVER_TAILSCALE_IP` in `~/.local/bin/igncore-pull` with the
+server's Tailscale IP. The placeholder in this repository copy is intentional.
+Then connect once to accept the server host key:
+
+```sh
+ssh -i ~/.ssh/igncore_pull -o IdentitiesOnly=yes backuppull@YOUR_SERVER_TAILSCALE_IP
+```
+
+Verify the server host key fingerprint before accepting it. An `rrsync` error
+followed by the connection closing is expected because this account only
+allows the restricted rsync command. After that, enable the timer:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now igncore-pull.timer
+```
+
+Check the timer and last pull with:
+
+```sh
+systemctl --user status igncore-pull.timer igncore-pull.service
+journalctl --user -u igncore-pull.service -n 100 --no-pager
+```
+
+### Restore from the laptop copy
+
+If the server disk is dead, restore from the local repository into a temporary
+folder and inspect it there. Restic will prompt for the repository password.
+
+```sh
+restore_dir=$(mktemp -d "$HOME/Backups/igncore-restore.XXXXXX")
+restic -r "$HOME/Backups/igncore" restore latest --target "$restore_dir"
+printf 'Restored snapshot into %s\n' "$restore_dir"
+```
+
+After checking the restored files, delete the temporary restore directory; it
+can contain secrets.
