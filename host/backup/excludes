@@ -1,0 +1,17 @@
+/home/igncore/data
+/home/igncore/backups
+/home/igncore/wazuh-docker
+/home/igncore/.cache
+/home/igncore/*.tar.gz
+/home/igncore/arr/config/recyclarr/resources
+/home/igncore/arr/config/*/logs
+/home/igncore/arr/config/*/Backups
+/var/lib/jellyfin/.cache
+/var/lib/jellyfin/transcodes
+/var/lib/jellyfin/data/transcodes
+/opt/AdGuardHome/data/querylog.json*
+/opt/AdGuardHome/data/filters
+MediaCover
+node_modules
+*.log
+*.deb

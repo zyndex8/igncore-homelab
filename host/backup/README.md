@@ -1,3 +1,119 @@
-# Backups
+# Restic backups on igncore
 
-A systemd backup timer/service and protected backup script names were observed. Their contents, schedule, retention, repository, exclusions, and password source were not read. Do not substitute this folder for the private backup runbook. Use Restic with `RESTIC_PASSWORD_FILE` pointing to a protected file outside the repo, define explicit excludes for credentials and application databases, and test restores. No backup script is supplied because the live policy was not safely observable.
+`igncore-backup` is a systemd oneshot service driven by a timer. The timer starts
+after boot and checks once per minute. A nonblocking lock prevents overlapping
+runs, and attempts are at least one hour apart.
+
+## When a backup runs
+
+- On battery, the machine must have been without mains power for at least 3
+  minutes, battery capacity must be at least 50%, and the last successful
+  backup must be at least 24 hours old.
+- On mains, a backup can run during the 04:00 hour when the last successful
+  backup is at least 20 hours old.
+
+The script's mains comment says “nothing for 7 days,” but the code checks
+`72000` seconds, which is 20 hours. The comment and code disagree; neither is
+changed here.
+
+## Backup contents and destination
+
+Restic writes to `/var/backups/igncore-restic`, using the password file at
+`/etc/igncore-backup/password`. It backs up:
+
+- `/home/igncore`
+- `/etc`
+- `/opt`
+- `/var/lib/jellyfin`
+- `/usr/local/bin`
+- `/var/lib/tailscale`
+- `/var/lib/docker/volumes/homepage_wud-data`
+
+The exclusions in [`excludes`](./excludes) omit the listed data and cache
+paths, logs, package files, `node_modules`, and matching files. Before restic
+runs, the script stops running Docker containers and stops AdGuardHome if it
+was active. It attempts to start them again after the backup, including when a
+backup fails or the service is stopped.
+
+## Fresh install
+
+Install `restic`, `docker`, and the system utilities used by the script
+(`flock`, `xargs`, `systemctl`, and standard core utilities). Create the state
+directory and group, then install the files with these locations and modes.
+Run these commands from inside `host/backup/`:
+
+```sh
+sudo groupadd --system backuppull
+sudo install -d -o root -g root -m 0700 /var/lib/igncore-backup
+sudo install -d -o root -g root -m 0700 /etc/igncore-backup
+sudo install -o root -g root -m 0755 igncore-backup /usr/local/bin/igncore-backup
+sudo install -o root -g root -m 0644 igncore-backup.service /etc/systemd/system/igncore-backup.service
+sudo install -o root -g root -m 0644 igncore-backup.timer /etc/systemd/system/igncore-backup.timer
+sudo install -o root -g root -m 0644 excludes /etc/igncore-backup/excludes
+```
+
+The script reads `/sys/class/power_supply/AC/online` and
+`/sys/class/power_supply/BAT0/capacity`. Check that these names exist on a
+machine before installing there.
+
+Create `/etc/igncore-backup/password` separately with the restic password,
+owned by `root:root` and mode `0600`. Keep an independent copy of that password
+somewhere off the server; the repository cannot be decrypted without it.
+
+For a new, empty repository only, initialize it after the password file is in
+place:
+
+```sh
+sudo install -d -o root -g backuppull -m 2770 /var/backups/igncore-restic
+sudo env RESTIC_PASSWORD_FILE=/etc/igncore-backup/password \
+  restic -r /var/backups/igncore-restic init
+```
+
+Do not run `restic init` against an existing repository. The backup script
+sets its own password and cache paths. After initialization, enable the timer:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now igncore-backup.timer
+```
+
+Successful backups set the repository's group to `backuppull` and grant that
+group read and directory traversal access. The script stores its state under
+`/var/lib/igncore-backup` and uses `/var/cache/igncore-restic` for restic's
+cache.
+
+## Check the last result
+
+Inspect recent service output with:
+
+```sh
+sudo journalctl -u igncore-backup.service -n 100 --no-pager
+```
+
+The script prints `Backup OK` with the repository size after the backup step
+succeeds, or `BACKUP FAILED` with restic's exit code when that step fails.
+`Backup OK` does not confirm that the later retention cleanup or repository
+permission commands succeeded. To see the latest invocation and its result,
+use `--since` with an appropriate time, for example
+`sudo journalctl -u igncore-backup.service --since today --no-pager`.
+
+## Restore safely
+
+Restore into a new temporary directory and inspect the files there. Do not
+point `--target` at `/` or overlay the live system:
+
+```sh
+restore_dir=$(mktemp -d /tmp/igncore-restore.XXXXXX)
+sudo env RESTIC_PASSWORD_FILE=/etc/igncore-backup/password \
+  restic -r /var/backups/igncore-restic restore latest --target "$restore_dir"
+printf 'Restored snapshot into %s\n' "$restore_dir"
+```
+
+After checking the restored files, delete the temporary restore directory; it
+can contain secrets.
+
+The `igncore-backup restore` script subcommand only starts services left
+stopped by an interrupted backup; it does not restore repository files.
+
+These files do not copy backups off the server. Arrange off-server copies
+separately.

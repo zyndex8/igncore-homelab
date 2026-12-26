@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# igncore-backup check   -> run by the timer
+# igncore-backup now     -> back up immediately
+# igncore-backup restore -> restart anything a backup left stopped
+set -uo pipefail
+
+REPO=/var/backups/igncore-restic
+export RESTIC_PASSWORD_FILE=/etc/igncore-backup/password
+export RESTIC_CACHE_DIR=/var/cache/igncore-restic
+STATE=/var/lib/igncore-backup
+SINCE=/run/igncore-on-battery
+WAIT=180
+MIN_BATTERY=50
+
+exec 9>/run/igncore-backup.lock
+flock -n 9 || exit 0
+
+restore() {
+  if [[ -f $STATE/adguard ]]; then
+    systemctl start AdGuardHome && rm -f "$STATE/adguard"
+  fi
+  if [[ -f $STATE/containers ]]; then
+    xargs -r docker start < "$STATE/containers" && rm -f "$STATE/containers"
+  fi
+}
+
+age_of() { echo $(( $(date +%s) - $(cat "$STATE/$1" 2>/dev/null || echo 0) )); }
+
+backup() {
+  restore
+  date +%s > "$STATE/last_attempt"
+  trap restore EXIT
+  trap 'exit 1' INT TERM HUP
+
+  docker ps -q > "$STATE/containers" || return 1
+  xargs -r docker stop -t 30 < "$STATE/containers" || return 1
+  if systemctl is-active --quiet AdGuardHome; then
+    touch "$STATE/adguard"
+    systemctl stop AdGuardHome || return 1
+  fi
+
+  restic -r "$REPO" unlock
+  restic -r "$REPO" backup --exclude-file=/etc/igncore-backup/excludes \
+    /home/igncore /etc /opt /var/lib/jellyfin /usr/local/bin /var/lib/tailscale \
+    /var/lib/docker/volumes/homepage_wud-data
+  local rc=$?
+  restore            # services come back before the cleanup
+  (( rc == 0 )) || { echo "BACKUP FAILED (restic code $rc)"; return 1; }
+  date +%s > "$STATE/last_success"
+
+  restic -r "$REPO" forget --keep-daily 7 --keep-weekly 4 --prune
+  chgrp -R backuppull "$REPO"
+  chmod -R g+rX "$REPO"
+  echo "Backup OK. Repository size: $(du -sh "$REPO" | cut -f1)"
+}
+
+case "${1:-check}" in
+  restore) restore ;;
+  now) backup ;;
+  check)
+    restore   # covers a reboot or power cut in the middle of a backup
+    (( $(age_of last_attempt) >= 3600 )) || exit 0
+    if [[ $(cat /sys/class/power_supply/AC/online) == 0 ]]; then
+      [[ -f $SINCE ]] || date +%s > "$SINCE"
+      (( $(date +%s) - $(cat "$SINCE") >= WAIT )) || exit 0
+      (( $(cat /sys/class/power_supply/BAT0/capacity) >= MIN_BATTERY )) || exit 0
+      (( $(age_of last_success) >= 86400 )) || exit 0
+      backup
+    else
+      rm -f "$SINCE"
+      # fallback: nothing for 7 days, run in the 4 AM hour
+      if (( $(age_of last_success) >= 72000 )) && [[ $(date +%H) == 04 ]]; then
+        backup
+      fi
+    fi
+    ;;
+  *) echo "Usage: igncore-backup check|now|restore"; exit 1 ;;
+esac
